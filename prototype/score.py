@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Run the decided scoring model against the real library and print the ranking.
 
+FROZEN ARTIFACT: the live implementation is Jellyfin.Plugin.Prunarr/Scoring/.
+When the model changes there, port the change here before re-running, or the
+"validated against the real library" claim silently stops being true.
+
 Throwaway prototype for issue #21. Implements the model as settled in issues
 #2, #4, #5, #6, #10, #11 — deliberately no deviations, so that what comes out
 is a verdict on those decisions rather than on this script's improvisations.

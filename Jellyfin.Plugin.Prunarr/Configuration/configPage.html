@@ -11,18 +11,18 @@
                 <form id="PrunarrConfigForm">
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="FrecencyHalfLifeDays">Frecency half-life (days)</label>
-                        <input id="FrecencyHalfLifeDays" name="FrecencyHalfLifeDays" type="number" is="emby-input" min="30" />
+                        <input id="FrecencyHalfLifeDays" name="FrecencyHalfLifeDays" type="number" is="emby-input" min="1" step="any" required />
                         <div class="fieldDescription">A watch this many days old counts half. Default 365.</div>
                     </div>
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="FilmStaleDays">Film abandonment window (days)</label>
-                        <input id="FilmStaleDays" name="FilmStaleDays" type="number" is="emby-input" min="1" />
+                        <input id="FilmStaleDays" name="FilmStaleDays" type="number" is="emby-input" min="1" step="1" required />
                         <div class="fieldDescription">A partially watched film untouched this long counts as abandoned. Default 30.</div>
                     </div>
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="SeriesStaleDays">Series abandonment window (days)</label>
-                        <input id="SeriesStaleDays" name="SeriesStaleDays" type="number" is="emby-input" min="1" />
-                        <div class="fieldDescription">A series viewer idle this long stops holding back trailing cuts. Default 90.</div>
+                        <input id="SeriesStaleDays" name="SeriesStaleDays" type="number" is="emby-input" min="1" step="1" required />
+                        <div class="fieldDescription">A viewer idle this long no longer protects the series from pruning. Default 90.</div>
                     </div>
                     <div>
                         <button is="emby-button" type="submit" class="raised button-submit block emby-button">
@@ -37,31 +37,40 @@
                 pluginUniqueId: '00e191d5-26fe-4a3c-8e8b-724d995f4ae6'
             };
 
-            var prunarrFields = ['FrecencyHalfLifeDays', 'FilmStaleDays', 'SeriesStaleDays'];
+            // The form is the single declaration of the settable fields.
+            function prunarrInputs() {
+                return Array.prototype.slice.call(
+                    document.querySelectorAll('#PrunarrConfigForm input[name]'));
+            }
+
+            function prunarrFail(err) {
+                Dashboard.hideLoadingMsg();
+                Dashboard.alert('Prunarr: saving settings failed. Check the value ranges and try again.');
+                console.error(err);
+            }
 
             document.querySelector('#PrunarrConfigPage')
                 .addEventListener('pageshow', function () {
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(PrunarrConfig.pluginUniqueId).then(function (config) {
-                        prunarrFields.forEach(function (f) {
-                            document.querySelector('#' + f).value = config[f];
+                        prunarrInputs().forEach(function (input) {
+                            input.value = config[input.name];
                         });
                         Dashboard.hideLoadingMsg();
-                    });
+                    }, prunarrFail);
                 });
 
             document.querySelector('#PrunarrConfigForm')
                 .addEventListener('submit', function (e) {
+                    e.preventDefault();
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(PrunarrConfig.pluginUniqueId).then(function (config) {
-                        prunarrFields.forEach(function (f) {
-                            config[f] = document.querySelector('#' + f).value;
+                        prunarrInputs().forEach(function (input) {
+                            config[input.name] = Number(input.value);
                         });
-                        ApiClient.updatePluginConfiguration(PrunarrConfig.pluginUniqueId, config).then(function (result) {
-                            Dashboard.processPluginConfigurationUpdateResult(result);
-                        });
-                    });
-                    e.preventDefault();
+                        return ApiClient.updatePluginConfiguration(PrunarrConfig.pluginUniqueId, config)
+                            .then(Dashboard.processPluginConfigurationUpdateResult);
+                    }).catch(prunarrFail);
                     return false;
                 });
         </script>

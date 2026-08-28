@@ -10,7 +10,7 @@ using MediaBrowser.Model.Serialization;
 namespace Jellyfin.Plugin.Prunarr;
 
 /// <summary>
-/// Prunarr — ranks deletion candidates instead of matching a rule and deleting.
+/// Prunarr ranks deletion candidates instead of matching a rule and deleting.
 /// </summary>
 public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {

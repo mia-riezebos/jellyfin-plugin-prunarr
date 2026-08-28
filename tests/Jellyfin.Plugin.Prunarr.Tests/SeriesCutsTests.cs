@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Jellyfin.Plugin.Prunarr.Scoring;
 using Xunit;
 
@@ -68,12 +67,47 @@ public class SeriesCutsTests
     }
 
     [Fact]
+    public void Stale_viewer_positions_past_the_episode_list_are_clamped_not_thrown()
+    {
+        // Watch history outlives episodes: a previous cut deleted S2–S3, the viewer's
+        // high-water mark still points at index 8 of a now-4-episode list.
+        var survivors = new[] { 1, 1, 1, 1 };
+        var viewers = new[] { new ViewerPosition(8, Active: true) };
+        var plan = SeriesCuts.Plan(survivors, viewers);
+        Assert.False(plan.WholeSeries);
+        Assert.Empty(plan.LeadingSeasons);
+        Assert.Equal(4, plan.TrailingEndExclusive);
+    }
+
+    [Fact]
+    public void Empty_episode_list_with_an_active_viewer_yields_no_cuts()
+    {
+        // All files gone, user data retained: nothing to cut, nothing to throw.
+        var plan = SeriesCuts.Plan(new List<int>(), new[] { new ViewerPosition(3, true) });
+        Assert.False(plan.WholeSeries);
+        Assert.Empty(plan.LeadingSeasons);
+        Assert.Null(plan.TrailingEndExclusive);
+    }
+
+    [Fact]
     public void Frontier_distance_staircases_at_season_boundaries()
     {
-        // Episode 3 ahead within the same season vs. 3 ahead across one boundary.
-        var within = SeriesCuts.FrontierDistance(episodesPast: 3, seasonsPast: 0, seasonStep: 3);
-        var across = SeriesCuts.FrontierDistance(episodesPast: 3, seasonsPast: 1, seasonStep: 3);
-        Assert.Equal(3, within);
-        Assert.Equal(6, across);
+        // 3 episodes ahead in-season vs. 3 ahead across one boundary, full scale 30.
+        var within = SeriesCuts.FrontierDistance(episodesPast: 3, seasonsPast: 0, seasonStep: 3, fullScale: 30);
+        var across = SeriesCuts.FrontierDistance(episodesPast: 3, seasonsPast: 1, seasonStep: 3, fullScale: 30);
+        Assert.Equal(0.1, within, 6);
+        Assert.Equal(0.2, across, 6);
+    }
+
+    [Fact]
+    public void Frontier_distance_saturates_at_1()
+        => Assert.Equal(1.0, SeriesCuts.FrontierDistance(200, 9, seasonStep: 3, fullScale: 30));
+
+    [Fact]
+    public void Whole_series_plans_cannot_carry_partial_cuts()
+    {
+        Assert.True(SeriesCutPlan.Whole.WholeSeries);
+        Assert.Empty(SeriesCutPlan.Whole.LeadingSeasons);
+        Assert.Null(SeriesCutPlan.Whole.TrailingEndExclusive);
     }
 }

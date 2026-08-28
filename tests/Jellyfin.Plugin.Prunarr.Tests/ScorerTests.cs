@@ -19,6 +19,15 @@ public class ScorerTests
     }
 
     [Fact]
+    public void Partial_signals_score_their_share_of_the_applicable_weights()
+    {
+        // size 0.8 × 30 + staleness 0.5 × 20 = 34 points over 50 applicable → 68.
+        var signals = new SignalValues { Size = 0.8, Staleness = 0.5 };
+        var scored = Scorer.Score(signals, new KeepSignals(false), NoFacts);
+        Assert.Equal(68, scored.Score, 3);
+    }
+
+    [Fact]
     public void A_favourite_multiplies_pressure_down_instead_of_subtracting()
     {
         // Issue #10: size is unbounded, so no fixed penalty could hold; a multiplier scales.
@@ -26,19 +35,17 @@ public class ScorerTests
         var plain = Scorer.Score(signals, new KeepSignals(Favourited: false), NoFacts);
         var kept = Scorer.Score(signals, new KeepSignals(Favourited: true), NoFacts);
         Assert.Equal(plain.Score * 0.30, kept.Score, 3);
+        Assert.Equal(0.30, kept.KeepMultiplier, 3);
     }
 
     [Fact]
-    public void Inapplicable_signals_do_not_dilute_the_score()
+    public void Out_of_range_signal_values_are_clamped_so_pressure_stays_under_100()
     {
-        // A movie has no frontier distance; a season with the same evidence must not
-        // outrank it purely because more signal slots exist for its kind (issue #10).
-        var movie = new SignalValues { Size = 0.8, Staleness = 0.5 };
-        var season = new SignalValues { Size = 0.8, Staleness = 0.5, FrontierDistance = null };
-        Assert.Equal(
-            Scorer.Score(movie, new KeepSignals(false), NoFacts).Score,
-            Scorer.Score(season, new KeepSignals(false), NoFacts).Score,
-            3);
+        // An unnormalised producer (e.g. a raw frontier distance of 6) must saturate,
+        // not blow the 0–100 contract and outvote the keep multipliers.
+        var signals = new SignalValues { FrontierDistance = 6.0, Size = 0.5 };
+        var scored = Scorer.Score(signals, new KeepSignals(false), NoFacts);
+        Assert.True(scored.Pressure <= 100, $"pressure was {scored.Pressure}");
     }
 
     [Fact]
@@ -57,6 +64,36 @@ public class ScorerTests
         var facts = new ExplanationFacts(Abandoners: 0, Starters: 1, IdleFor: TimeSpan.FromDays(431));
         var scored = Scorer.Score(signals, new KeepSignals(false), facts);
         Assert.Equal("untouched 431d", scored.Explanation);
+    }
+
+    [Fact]
+    public void Zero_point_signals_never_render_as_claims()
+    {
+        // A clause is a factual claim; a signal that earned nothing has none to make.
+        // Without the filter this small, fresh file reads "large for this library".
+        var signals = new SignalValues { Size = 0.0, Staleness = 0.4 };
+        var facts = new ExplanationFacts(0, 1, TimeSpan.FromDays(200));
+        var scored = Scorer.Score(signals, new KeepSignals(false), facts);
+        Assert.Equal("untouched 200d", scored.Explanation);
+    }
+
+    [Fact]
+    public void All_zero_signals_explain_as_no_delete_pressure()
+    {
+        var signals = new SignalValues { Size = 0.0, Reacquirable = 0.0 };
+        var scored = Scorer.Score(signals, new KeepSignals(false), NoFacts);
+        Assert.Equal(0, scored.Score, 3);
+        Assert.Equal("no delete pressure", scored.Explanation);
+    }
+
+    [Fact]
+    public void Equal_point_ties_keep_the_declared_signal_order()
+    {
+        // size 0.4 → 12 points ties frontier_distance 1.0 → 12 points; the stable
+        // ordering keeps table order so explanations are deterministic across runs.
+        var signals = new SignalValues { Size = 0.4, FrontierDistance = 1.0 };
+        var scored = Scorer.Score(signals, new KeepSignals(false), NoFacts);
+        Assert.Equal("large for this library, and nobody reached it", scored.Explanation);
     }
 
     [Fact]

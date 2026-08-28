@@ -3,9 +3,8 @@ using MediaBrowser.Model.Plugins;
 namespace Jellyfin.Plugin.Prunarr.Configuration;
 
 /// <summary>
-/// Prunarr configuration. Scoring parameters as decided on the v1 decision map
-/// (issues #5, #11, #16, #22 on the tracker); the *arr instance list and prune
-/// policies land with their own slices.
+/// Prunarr configuration. The three staleness/decay parameters the scan pipeline
+/// will consume; each further knob ships in the slice that first reads it.
 /// </summary>
 public class PluginConfiguration : BasePluginConfiguration
 {
@@ -24,19 +23,4 @@ public class PluginConfiguration : BasePluginConfiguration
     /// This same window bounds trailing cuts.
     /// </summary>
     public int SeriesStaleDays { get; set; } = 90;
-
-    /// <summary>
-    /// Gets or sets the shrinkage prior strength k in (n·observed + k·prior) / (n + k) (issue #11).
-    /// </summary>
-    public double ShrinkagePriorStrength { get; set; } = 3;
-
-    /// <summary>
-    /// Gets or sets the extra frontier-distance step added per season boundary crossed (issue #13).
-    /// </summary>
-    public double FrontierSeasonStep { get; set; } = 3;
-
-    /// <summary>
-    /// Gets or sets the minimum meaningful watch fraction of runtime for a shelf veto (issue #16).
-    /// </summary>
-    public double VetoWatchFraction { get; set; } = 0.05;
 }

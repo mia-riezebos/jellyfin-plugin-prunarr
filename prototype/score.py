@@ -25,20 +25,20 @@ FINISHED_FRAC = 0.85            # only used for drop-off depth, not for "finishe
 # actually apply to a candidate kind (issue #10).
 WEIGHTS = {
     "size": 30,
-    "no_recent_watching": 15,
-    "staleness": 20,
+    "never_watched": 10,     # issue #22: absence of evidence is its own small signal
+    "staleness": 20,         # only fires when at least one play exists
     "frontier_distance": 12,
     "abandonment": 12,
     "shallow_dropoff": 8,
-    "low_survival": 8,
+    "low_survival": 8,       # only fires when someone actually started the show
     "reacquirable": 5,
 }
 # Keep signals multiply pressure down rather than subtracting (issue #10).
-KEEP_MULTIPLIERS = {"favourited": 0.30, "rewatched": 0.60}
+KEEP_MULTIPLIERS = {"favourited": 0.30}   # rewatch dropped per issue #18
 
 CLAUSES = {
     "size": "large for this library",
-    "no_recent_watching": "barely watched lately",
+    "never_watched": "never watched here \u2014 server is young" ,
     "staleness": "untouched {stale}",
     "frontier_distance": "nobody reached it",
     "abandonment": "{aband} of {starters} gave up",
@@ -184,26 +184,31 @@ def main():
     movie_sizes = sorted(m["sizeOnDisk"] for m in ra_by_tmdb.values() if m.get("sizeOnDisk"))
     movie_median = movie_sizes[len(movie_sizes) // 2] if movie_sizes else 1
 
+    seen_tmdb = set()
     for jm in jf_movies:
         tmdb = (jm.get("ProviderIds") or {}).get("Tmdb")
         ra = ra_by_tmdb.get(int(tmdb)) if tmdb and str(tmdb).isdigit() else None
         if not ra:
             continue                                          # unmanaged — issue #7
+        if ra["id"] in seen_tmdb:                             # key on the *arr record — issue #2
+            continue
+        seen_tmdb.add(ra["id"])
         a = audience([jm["Id"]], FILM_STALE_DAYS)
         fav = any(userstate[u].get(jm["Id"], {}).get("favorite") for u in userstate)
-        rew = any(userstate[u].get(jm["Id"], {}).get("playCount", 0) >= 2 for u in userstate)
+        rew = False  # rewatch dropped per issue #18
         votes = ((ra.get("ratings") or {}).get("tmdb") or {}).get("votes") or 0
         candidates.append({
             "kind": "Movie", "title": jm["Name"], "bytes": ra["sizeOnDisk"], "a": a,
             "sig": {
                 "size": rel_size(ra["sizeOnDisk"], movie_median),
-                "no_recent_watching": 1 - min(1.0, a["mass"]),
-                "staleness": 1 - frecency(a["last"]),
+                # issue #22: "never watched" and "watched long ago" are different facts
+                "never_watched": (history_depth if a["starters"] == 0 else 0.0),
+                "staleness": (1 - frecency(a["last"])) if a["starters"] else None,
                 "abandonment": min(1.0, a["aband_weight"]) * history_depth,
                 "shallow_dropoff": (1 - a["depth"]) * history_depth if a["depth"] is not None else None,
                 "reacquirable": votes / (votes + 2000) if votes else None,
             },
-            "keep": {"favourited": fav, "rewatched": rew},
+            "keep": {"favourited": fav},
         })
 
     # ---- series-shaped candidates ---------------------------------------------
@@ -242,18 +247,17 @@ def main():
         series_a = audience([e["Id"] for e in eps], SERIES_STALE_DAYS)
         total_bytes = (so.get("statistics") or {}).get("sizeOnDisk") or 0
         fav = any(userstate[u].get(js["Id"], {}).get("favorite") for u in userstate)
-        rew = any(userstate[u].get(e["Id"], {}).get("playCount", 0) >= 2
-                  for u in userstate for e in eps[:40])
+        rew = False  # rewatch dropped per issue #18
         votes = (so.get("ratings") or {}).get("votes") or 0
 
         survival = (max(furthest.values()) + 1) / len(eps) if furthest else 0.0
         base = {
-            "no_recent_watching": 1 - min(1.0, series_a["mass"] / 3),
-            "staleness": 1 - frecency(series_a["last"]),
+            "never_watched": (history_depth if not furthest else 0.0) or None,
+            "staleness": (1 - frecency(series_a["last"])) if furthest else None,
             "abandonment": min(1.0, series_a["aband_weight"]) * history_depth,
             "shallow_dropoff": ((1 - series_a["depth"]) * history_depth
                                 if series_a["depth"] is not None else None),
-            "low_survival": (1 - survival) * (history_depth if furthest else 1.0),
+            "low_survival": ((1 - survival) * history_depth) if furthest else None,
             "reacquirable": votes / (votes + 2000) if votes else None,
         }
 
@@ -265,7 +269,7 @@ def main():
                 "kind": "Series", "title": js["Name"], "bytes": total_bytes,
                 "a": series_a,
                 "sig": dict(base, size=rel_size(total_bytes, season_median * 3)),
-                "keep": {"favourited": fav, "rewatched": rew},
+                "keep": {"favourited": fav},
             })
             continue
 
@@ -284,7 +288,7 @@ def main():
                 "sig": dict(base,
                             size=rel_size(b, season_median),
                             frontier_distance=min(1.0, (sn - frontier_season) / 5)),
-                "keep": {"favourited": fav, "rewatched": rew},
+                "keep": {"favourited": fav},
             })
 
         # Trailing cut: behind the least-advanced *active* viewer (issue #2)
@@ -303,7 +307,7 @@ def main():
                     "title": f"{js['Name']} — behind viewer (first {len(behind)} eps)",
                     "bytes": b, "a": series_a,
                     "sig": dict(base, size=rel_size(b, season_median)),
-                    "keep": {"favourited": fav, "rewatched": rew},
+                    "keep": {"favourited": fav},
                 })
 
     # ---- score (issue #10) -----------------------------------------------------

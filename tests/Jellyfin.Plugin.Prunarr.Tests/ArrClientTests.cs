@@ -1,5 +1,8 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Prunarr.Arr;
@@ -67,6 +70,89 @@ public class ArrClientTests
             () => client.GetMoviesAsync(CancellationToken.None));
     }
 
+    [Fact]
+    public async Task Unmonitor_movie_puts_the_full_modified_document()
+    {
+        var handler = new RecordingHandler([
+            ("{\"id\":5,\"monitored\":true,\"title\":\"Kept\",\"extra\":{\"value\":9}}", HttpStatusCode.OK),
+            (string.Empty, HttpStatusCode.Accepted),
+        ]);
+        var client = new ArrClient(new HttpClient(handler), Instance);
+
+        await client.UnmonitorMovieAsync(5, CancellationToken.None);
+
+        Assert.Equal([HttpMethod.Get, HttpMethod.Put], handler.Requests.Select(request => request.Method));
+        Assert.All(handler.Requests, request => Assert.Equal(
+            "http://sonarr.media.svc.cluster.local:8989/api/v3/movie/5",
+            request.Url));
+        var body = JsonNode.Parse(handler.Requests[1].Body!);
+        Assert.False(body!["monitored"]!.GetValue<bool>());
+        Assert.Equal("Kept", body["title"]!.GetValue<string>());
+        Assert.Equal(9, body["extra"]!["value"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task Unmonitor_seasons_changes_only_the_selected_seasons()
+    {
+        var handler = new RecordingHandler([
+            ("{\"id\":7,\"monitored\":true,\"title\":\"Kept\",\"seasons\":[{\"seasonNumber\":1,\"monitored\":true},{\"seasonNumber\":2,\"monitored\":true},{\"seasonNumber\":3,\"monitored\":false}]}", HttpStatusCode.OK),
+            (string.Empty, HttpStatusCode.Accepted),
+        ]);
+        var client = new ArrClient(new HttpClient(handler), Instance);
+
+        await client.UnmonitorSeasonsAsync(7, [2, 3], CancellationToken.None);
+
+        Assert.Equal([HttpMethod.Get, HttpMethod.Put], handler.Requests.Select(request => request.Method));
+        Assert.Equal("http://sonarr.media.svc.cluster.local:8989/api/v3/series/7", handler.Requests[1].Url);
+        var body = JsonNode.Parse(handler.Requests[1].Body!);
+        Assert.True(body!["monitored"]!.GetValue<bool>());
+        Assert.True(body["seasons"]![0]!["monitored"]!.GetValue<bool>());
+        Assert.False(body["seasons"]![1]!["monitored"]!.GetValue<bool>());
+        Assert.False(body["seasons"]![2]!["monitored"]!.GetValue<bool>());
+        Assert.Equal("Kept", body["title"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Delete_movie_file_sends_delete_and_accepts_any_2xx()
+    {
+        var handler = new RecordingHandler([(string.Empty, HttpStatusCode.Accepted)]);
+        var client = new ArrClient(new HttpClient(handler), Instance);
+
+        var status = await client.DeleteMovieFileAsync(808, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Accepted, status);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Delete, request.Method);
+        Assert.Equal("http://sonarr.media.svc.cluster.local:8989/api/v3/moviefile/808", request.Url);
+        Assert.Null(request.Body);
+    }
+
+    [Fact]
+    public async Task Delete_episode_files_sends_the_bulk_body()
+    {
+        var handler = new RecordingHandler([(string.Empty, HttpStatusCode.Accepted)]);
+        var client = new ArrClient(new HttpClient(handler), Instance);
+
+        await client.DeleteEpisodeFilesAsync([11, 12], CancellationToken.None);
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Delete, request.Method);
+        Assert.Equal("http://sonarr.media.svc.cluster.local:8989/api/v3/episodefile/bulk", request.Url);
+        Assert.Equal("{\"episodeFileIds\":[11,12]}", request.Body);
+    }
+
+    [Fact]
+    public async Task Delete_episode_files_skips_an_empty_batch()
+    {
+        var handler = new RecordingHandler([]);
+        var client = new ArrClient(new HttpClient(handler), Instance);
+
+        var status = await client.DeleteEpisodeFilesAsync([], CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.NoContent, status);
+        Assert.Empty(handler.Requests);
+    }
+
     private sealed class StubHandler : HttpMessageHandler
     {
         private readonly string _body;
@@ -88,6 +174,27 @@ public class ArrClientTests
                 Content = new StringContent(_body, System.Text.Encoding.UTF8, "application/json"),
             };
             return Task.FromResult(response);
+        }
+    }
+
+    private sealed class RecordingHandler(IReadOnlyList<(string Body, HttpStatusCode Status)> responses)
+        : HttpMessageHandler
+    {
+        public List<(HttpMethod Method, string Url, string? Body)> Requests { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            var body = request.Content is null
+                ? null
+                : await request.Content.ReadAsStringAsync(cancellationToken);
+            Requests.Add((request.Method, request.RequestUri!.ToString(), body));
+            var response = responses[Requests.Count - 1];
+            return new HttpResponseMessage(response.Status)
+            {
+                Content = new StringContent(response.Body, System.Text.Encoding.UTF8, "application/json"),
+            };
         }
     }
 }

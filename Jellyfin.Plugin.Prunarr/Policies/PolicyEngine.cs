@@ -233,10 +233,27 @@ public sealed class PolicyEngine : IHostedService
     {
         var policyId = policy.Id.ToString("D", CultureInfo.InvariantCulture);
         var settingsHash = PolicySettingsHash.Compute(policy);
-        var expired = _shelfStore.ListOwnedBy(policyId)
+        var due = _shelfStore.ListOwnedBy(policyId)
             .Where(entry => entry.ExpiresAt <= asOf)
             .Where(entry => string.Equals(entry.OwnerSettingsHash, settingsHash, StringComparison.Ordinal))
             .ToList();
+
+        // A keep marker removes an item from the shelf the moment it is set. The
+        // controller prunes on read, but nobody may have opened the shelf between
+        // the keep and this expiry, so the last line of defence sits here.
+        var expired = new List<ShelfEntry>();
+        foreach (var entry in due)
+        {
+            if (_keepGate.IsKept(entry.JellyfinId, asOf))
+            {
+                _shelfStore.Remove(entry.CandidateKey, "kept");
+            }
+            else
+            {
+                expired.Add(entry);
+            }
+        }
+
         if (expired.Count == 0)
         {
             return;

@@ -113,6 +113,11 @@ public class PlansController : ControllerBase
             return Ok(plan.Items.SelectMany(item => item.Calls).ToList());
         }
 
+        // A keep marker is a hard gate at any moment, including between building a
+        // plan and executing it, so kept items drop out here rather than being sent.
+        var items = plan.Items
+            .Where(item => !_keepGate.IsKept(item.Candidate.JellyfinId, DateTimeOffset.UtcNow))
+            .ToList();
         var directory = Path.Combine(_paths.DataPath, "prunarr");
         Directory.CreateDirectory(directory);
         var httpClient = _httpClientFactory.CreateClient(nameof(PlansController));
@@ -121,12 +126,12 @@ public class PlansController : ControllerBase
             Task.Delay,
             new FileAuditSink(Path.Combine(directory, "audit.jsonl")));
         var executions = await executor.ExecuteAsync(
-            plan.Items.SelectMany(item => item.Candidate.Actions).ToList(),
+            items.SelectMany(item => item.Candidate.Actions).ToList(),
             cancellationToken).ConfigureAwait(false);
 
         var offset = 0;
-        var itemOutcomes = new List<PlanItemOutcomeDto>(plan.Items.Count);
-        foreach (var item in plan.Items)
+        var itemOutcomes = new List<PlanItemOutcomeDto>(items.Count);
+        foreach (var item in items)
         {
             var actionOutcomes = executions
                 .Skip(offset)

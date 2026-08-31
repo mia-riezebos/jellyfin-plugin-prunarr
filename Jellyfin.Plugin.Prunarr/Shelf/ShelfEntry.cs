@@ -13,6 +13,8 @@ namespace Jellyfin.Plugin.Prunarr.Shelf;
 /// <param name="Explanation">The explanation when the candidate was shelved.</param>
 /// <param name="ShelvedAt">The time when the candidate was shelved.</param>
 /// <param name="ExpiresAt">The promised end of the grace period.</param>
+/// <param name="OwnerPolicyId">The policy that claimed the entry, when unattended.</param>
+/// <param name="OwnerSettingsHash">The policy settings hash that granted consent.</param>
 public sealed record ShelfEntry(
     string CandidateKey,
     Guid JellyfinId,
@@ -21,4 +23,6 @@ public sealed record ShelfEntry(
     double Score,
     string Explanation,
     DateTimeOffset ShelvedAt,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    string? OwnerPolicyId = null,
+    string? OwnerSettingsHash = null);

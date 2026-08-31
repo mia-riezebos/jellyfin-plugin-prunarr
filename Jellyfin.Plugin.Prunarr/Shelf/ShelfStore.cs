@@ -103,6 +103,21 @@ public sealed class ShelfStore
     }
 
     /// <summary>
+    /// Lists entries claimed by one policy.
+    /// </summary>
+    /// <param name="policyId">The policy identifier in invariant text form.</param>
+    /// <returns>The entries owned by the policy.</returns>
+    public IReadOnlyList<ShelfEntry> ListOwnedBy(string policyId)
+    {
+        lock (_syncRoot)
+        {
+            return _state.Entries
+                .Where(entry => string.Equals(entry.OwnerPolicyId, policyId, StringComparison.Ordinal))
+                .ToArray();
+        }
+    }
+
+    /// <summary>
     /// Lists entries whose promised grace period has ended.
     /// </summary>
     /// <param name="asOf">The time used to evaluate expiry.</param>

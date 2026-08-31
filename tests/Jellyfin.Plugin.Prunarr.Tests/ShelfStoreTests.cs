@@ -67,6 +67,38 @@ public class ShelfStoreTests
     }
 
     [Fact]
+    public void Pre_extension_json_round_trips_with_null_policy_ownership()
+    {
+        var path = CreatePath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(
+            path,
+            """
+            {"Entries":[{"CandidateKey":"legacy","JellyfinId":"00000000-0000-0000-0000-000000000001","Title":"Legacy","Bytes":1000,"Score":80,"Explanation":"Legacy entry.","ShelvedAt":"2026-08-31T12:00:00+00:00","ExpiresAt":"2026-09-07T12:00:00+00:00"}],"Removals":[]}
+            """);
+        var store = new ShelfStore(path);
+        var legacy = Assert.Single(store.List());
+
+        store.Shelve(legacy);
+        var reloaded = Assert.Single(new ShelfStore(path).List());
+
+        Assert.Null(reloaded.OwnerPolicyId);
+        Assert.Null(reloaded.OwnerSettingsHash);
+        Assert.Equal("legacy", reloaded.CandidateKey);
+    }
+
+    [Fact]
+    public void List_owned_by_returns_only_the_policy_claims()
+    {
+        var store = CreateStore();
+        store.Shelve(Entry("manual", Guid.NewGuid()));
+        store.Shelve(Entry("owned", Guid.NewGuid()) with { OwnerPolicyId = "policy" });
+        store.Shelve(Entry("other", Guid.NewGuid()) with { OwnerPolicyId = "other" });
+
+        Assert.Equal("owned", Assert.Single(store.ListOwnedBy("policy")).CandidateKey);
+    }
+
+    [Fact]
     public void Removal_log_persists_the_reason_across_store_instances()
     {
         var path = CreatePath();

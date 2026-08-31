@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using Jellyfin.Plugin.Prunarr.Arr;
 using MediaBrowser.Model.Plugins;
 
 namespace Jellyfin.Plugin.Prunarr.Configuration;
@@ -23,4 +25,10 @@ public class PluginConfiguration : BasePluginConfiguration
     /// This same window bounds trailing cuts.
     /// </summary>
     public int SeriesStaleDays { get; set; } = 90;
+
+    /// <summary>
+    /// Gets the configured *arr instances. A list, because multi-instance is
+    /// the supported shape (issue #2); one Jellyfin title may match several.
+    /// </summary>
+    public Collection<ArrInstance> ArrInstances { get; } = [];
 }

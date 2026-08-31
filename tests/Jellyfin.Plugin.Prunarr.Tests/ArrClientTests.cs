@@ -60,6 +60,27 @@ public class ArrClientTests
     }
 
     [Fact]
+    public async Task Episode_payload_parses_the_file_mapping_fields()
+    {
+        var handler = new StubHandler(
+            "[{\"id\":31,\"seriesId\":7,\"seasonNumber\":2,\"episodeNumber\":3,\"hasFile\":true,\"episodeFileId\":303}]");
+        var client = new ArrClient(new HttpClient(handler), Instance);
+
+        var episode = Assert.Single(await client.GetEpisodesAsync(7, CancellationToken.None));
+
+        Assert.Equal("http://sonarr.media.svc.cluster.local:8989/api/v3/episode?seriesId=7", handler.LastRequest!.RequestUri!.ToString());
+        Assert.Equal(new SonarrEpisode
+        {
+            Id = 31,
+            SeriesId = 7,
+            SeasonNumber = 2,
+            EpisodeNumber = 3,
+            HasFile = true,
+            EpisodeFileId = 303,
+        }, episode);
+    }
+
+    [Fact]
     public async Task Non_2xx_responses_throw_instead_of_returning_empty()
     {
         // An Authentik 302 on a public hostname must fail loudly, not read as

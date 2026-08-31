@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Jellyfin.Plugin.Prunarr.Arr;
+using Jellyfin.Plugin.Prunarr.Executor;
 using Jellyfin.Plugin.Prunarr.Scoring;
 
 namespace Jellyfin.Plugin.Prunarr.Pipeline;
@@ -36,11 +37,13 @@ public class CandidateBuilder
     /// <param name="movies">All movie snapshots.</param>
     /// <param name="series">All series snapshots.</param>
     /// <param name="seasonBytes">Bytes per (Sonarr series id, season number), from episode files.</param>
+    /// <param name="episodes">Episodes per Sonarr series id.</param>
     /// <returns>Candidates, highest score first.</returns>
     public IReadOnlyList<Candidate> Build(
         IReadOnlyList<MovieSnapshot> movies,
         IReadOnlyList<SeriesSnapshot> series,
-        IReadOnlyDictionary<(int SeriesId, int SeasonNumber), long> seasonBytes)
+        IReadOnlyDictionary<(int SeriesId, int SeasonNumber), long> seasonBytes,
+        IReadOnlyDictionary<int, IReadOnlyList<SonarrEpisode>> episodes)
     {
         var historyDepth = HistoryDepth(movies, series);
         var finishRates = FinishRates(movies, series);
@@ -78,7 +81,7 @@ public class CandidateBuilder
         var seasonMedian = seasonSizes.Count > 0 ? seasonSizes[seasonSizes.Count / 2] : 0;
         foreach (var show in series)
         {
-            candidates.AddRange(BuildSeries(show, seasonBytes, seasonMedian, historyDepth, finishRates));
+            candidates.AddRange(BuildSeries(show, seasonBytes, episodes, seasonMedian, historyDepth, finishRates));
         }
 
         return candidates.OrderByDescending(c => c.Scored.Score).ToList();
@@ -146,12 +149,28 @@ public class CandidateBuilder
         };
         var favourited = movie.Watches.Any(w => w.Favourite);
         var scored = Scorer.Score(signals, new KeepSignals(favourited), audience.Facts(_asOf));
-        return new Candidate(CandidateKind.Movie, movie.JellyfinId, movie.Name, bytes, match.Unmanaged, scored);
+        var actions = match.Movies
+            .Where(copy => copy.Movie.MovieFile is not null)
+            .Select(copy => (ArrAction)new DeleteMovieAction(
+                copy.Instance,
+                copy.Movie.Id,
+                copy.Movie.MovieFile!.Id))
+            .ToList();
+        return new Candidate(
+            CandidateKind.Movie,
+            CandidateKey(CandidateKind.Movie, movie.JellyfinId),
+            movie.JellyfinId,
+            movie.Name,
+            bytes,
+            match.Unmanaged,
+            scored,
+            actions);
     }
 
     private IEnumerable<Candidate> BuildSeries(
         SeriesSnapshot show,
         IReadOnlyDictionary<(int SeriesId, int SeasonNumber), long> seasonBytes,
+        IReadOnlyDictionary<int, IReadOnlyList<SonarrEpisode>> episodes,
         long seasonMedian,
         double historyDepth,
         IReadOnlyDictionary<string, double> finishRates)
@@ -187,11 +206,13 @@ public class CandidateBuilder
             };
             yield return new Candidate(
                 CandidateKind.Series,
+                CandidateKey(CandidateKind.Series, show.JellyfinId),
                 show.JellyfinId,
                 show.Name,
                 totalBytes,
                 match.Unmanaged,
-                Scorer.Score(signals, keep, facts));
+                Scorer.Score(signals, keep, facts),
+                SeriesActions(match, episodes));
             yield break;
         }
 
@@ -214,11 +235,13 @@ public class CandidateBuilder
             };
             yield return new Candidate(
                 CandidateKind.Season,
+                CandidateKey(CandidateKind.Season, show.JellyfinId, seasonNumber),
                 show.JellyfinId,
                 string.Create(CultureInfo.InvariantCulture, $"{show.Name} — S{seasonNumber}"),
                 bytes,
                 match.Unmanaged,
-                Scorer.Score(signals, keep, facts));
+                Scorer.Score(signals, keep, facts),
+                SeasonActions(match, seasonNumber, episodes));
         }
 
         // Trailing cut: the watched range behind the least-advanced active viewer.
@@ -231,13 +254,73 @@ public class CandidateBuilder
             };
             yield return new Candidate(
                 CandidateKind.EpisodeRange,
+                CandidateKey(CandidateKind.EpisodeRange, show.JellyfinId, trailingEnd),
                 show.JellyfinId,
                 string.Create(CultureInfo.InvariantCulture, $"{show.Name} — first {trailingEnd} episodes"),
                 bytes,
                 match.Unmanaged,
-                Scorer.Score(signals, keep, facts));
+                Scorer.Score(signals, keep, facts),
+                EpisodeRangeActions(match, trailingEnd, episodes));
         }
     }
+
+    private static string CandidateKey(CandidateKind kind, Guid jellyfinId, int? suffix = null)
+        => suffix is { } value
+            ? string.Create(CultureInfo.InvariantCulture, $"{kind}:{jellyfinId:N}:{value}")
+            : string.Create(CultureInfo.InvariantCulture, $"{kind}:{jellyfinId:N}");
+
+    private static List<ArrAction> SeasonActions(
+        ArrMatch match,
+        int seasonNumber,
+        IReadOnlyDictionary<int, IReadOnlyList<SonarrEpisode>> episodes)
+        => match.Series.Select(copy => (ArrAction)new DeleteSeasonsAction(
+            copy.Instance,
+            copy.Series.Id,
+            [seasonNumber],
+            OrderedEpisodes(episodes.GetValueOrDefault(copy.Series.Id))
+                .Where(episode => episode.SeasonNumber == seasonNumber && episode.HasFile)
+                .Select(episode => episode.EpisodeFileId)
+                .ToList()))
+            .ToList();
+
+    private static List<ArrAction> SeriesActions(
+        ArrMatch match,
+        IReadOnlyDictionary<int, IReadOnlyList<SonarrEpisode>> episodes)
+        => match.Series.Select(copy =>
+        {
+            var withFiles = OrderedEpisodes(episodes.GetValueOrDefault(copy.Series.Id))
+                .Where(episode => episode.HasFile)
+                .ToList();
+            return (ArrAction)new DeleteSeasonsAction(
+                copy.Instance,
+                copy.Series.Id,
+                withFiles.Select(episode => episode.SeasonNumber).Distinct().ToList(),
+                withFiles.Select(episode => episode.EpisodeFileId).ToList());
+        }).ToList();
+
+    private static List<ArrAction> EpisodeRangeActions(
+        ArrMatch match,
+        int trailingEnd,
+        IReadOnlyDictionary<int, IReadOnlyList<SonarrEpisode>> episodes)
+        => match.Series.Select(copy => (ArrAction)new DeleteSeasonsAction(
+            copy.Instance,
+            copy.Series.Id,
+            [],
+            OrderedEpisodes(episodes.GetValueOrDefault(copy.Series.Id))
+
+                // The trailing index counts aired-order episodes with specials excluded,
+                // matching the Jellyfin snapshot; Sonarr's list includes season 0, so
+                // dropping it here keeps the two orderings aligned (issue #2).
+                .Where(episode => episode.SeasonNumber > 0)
+                .Take(trailingEnd)
+                .Where(episode => episode.HasFile)
+                .Select(episode => episode.EpisodeFileId)
+                .ToList()))
+            .ToList();
+
+    private static IOrderedEnumerable<SonarrEpisode> OrderedEpisodes(
+        IReadOnlyList<SonarrEpisode>? episodes)
+        => (episodes ?? []).OrderBy(episode => episode.SeasonNumber).ThenBy(episode => episode.EpisodeNumber);
 
     private List<ViewerPosition> Viewers(SeriesSnapshot show)
     {

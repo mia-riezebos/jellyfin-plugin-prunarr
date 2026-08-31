@@ -73,6 +73,7 @@ public class PruneScanTask : IScheduledTask
 
         var matcher = new ArrMatcher();
         var seasonBytes = new Dictionary<(int SeriesId, int SeasonNumber), long>();
+        var episodes = new Dictionary<int, IReadOnlyList<SonarrEpisode>>();
         var http = _httpClientFactory.CreateClient(nameof(PruneScanTask));
         foreach (var instance in config.ArrInstances.Where(i => i.Enabled))
         {
@@ -88,7 +89,11 @@ public class PruneScanTask : IScheduledTask
                 matcher.AddSeries(instance, shows);
                 foreach (var show in shows)
                 {
-                    var files = await client.GetEpisodeFilesAsync(show.Id, cancellationToken).ConfigureAwait(false);
+                    var filesTask = client.GetEpisodeFilesAsync(show.Id, cancellationToken);
+                    var episodesTask = client.GetEpisodesAsync(show.Id, cancellationToken);
+                    await Task.WhenAll(filesTask, episodesTask).ConfigureAwait(false);
+                    var files = await filesTask.ConfigureAwait(false);
+                    episodes[show.Id] = await episodesTask.ConfigureAwait(false);
                     foreach (var file in files)
                     {
                         var key = (file.SeriesId, file.SeasonNumber);
@@ -106,7 +111,7 @@ public class PruneScanTask : IScheduledTask
             SeriesStaleDays = config.SeriesStaleDays,
         };
         var builder = new CandidateBuilder(options, startedAt, matcher);
-        var candidates = builder.Build(movies, series, seasonBytes);
+        var candidates = builder.Build(movies, series, seasonBytes, episodes);
 
         ScanStore.Latest = new ScanResult(startedAt, DateTimeOffset.UtcNow, candidates);
         progress.Report(100);

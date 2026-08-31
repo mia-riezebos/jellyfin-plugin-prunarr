@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Jellyfin.Plugin.Prunarr.Arr;
+using Jellyfin.Plugin.Prunarr.Pipeline;
+using Xunit;
+
+namespace Jellyfin.Plugin.Prunarr.Tests;
+
+public class CandidateBuilderTests
+{
+    private static readonly DateTimeOffset AsOf = new(2026, 8, 14, 0, 0, 0, TimeSpan.Zero);
+    private static readonly ArrInstance Radarr = new() { Kind = ArrKind.Radarr, Name = "radarr" };
+    private static readonly ArrInstance Sonarr = new() { Kind = ArrKind.Sonarr, Name = "sonarr" };
+    private static readonly Dictionary<(int, int), long> NoSeasonBytes = [];
+
+    private static CandidateBuilder Builder(ArrMatcher matcher)
+        => new(new PipelineOptions(), AsOf, matcher);
+
+    private static UserWatch Finished(string user, int daysAgo)
+        => new(user, Played: true, PositionFraction: null, AsOf.AddDays(-daysAgo), Favourite: false);
+
+    private static UserWatch Bailed(string user, int daysAgo, double at)
+        => new(user, Played: false, PositionFraction: at, AsOf.AddDays(-daysAgo), Favourite: false);
+
+    private static MovieSnapshot Movie(int tmdb, string name, params UserWatch[] watches)
+        => new(Guid.NewGuid(), name, tmdb, null, watches);
+
+    [Fact]
+    public void Merged_jellyfin_versions_of_one_title_yield_one_candidate()
+    {
+        // Merge Versions gives two Jellyfin items one tmdbId; candidates key on the
+        // *arr record so The Godfather cannot occupy two ranks (issues #2, #21).
+        var matcher = new ArrMatcher();
+        matcher.AddMovies(Radarr, [new RadarrMovie { Id = 1, TmdbId = 238, HasFile = true, SizeOnDisk = 80 }]);
+        var candidates = Builder(matcher).Build(
+            [Movie(238, "The Godfather"), Movie(238, "The Godfather")],
+            [],
+            NoSeasonBytes);
+        Assert.Single(candidates);
+    }
+
+    [Fact]
+    public void Unmanaged_movies_are_visible_and_scored_but_flagged()
+    {
+        var candidates = Builder(new ArrMatcher()).Build(
+            [Movie(999, "Hand Import", Bailed("mia", 200, 0.2))],
+            [],
+            NoSeasonBytes);
+        var candidate = Assert.Single(candidates);
+        Assert.True(candidate.Unmanaged);
+        Assert.Equal(0, candidate.Bytes);
+    }
+
+    [Fact]
+    public void Never_started_series_collapses_to_one_series_candidate()
+    {
+        var matcher = new ArrMatcher();
+        matcher.AddSeries(Sonarr, [new SonarrSeries
+        {
+            Id = 7,
+            TvdbId = 100,
+            Statistics = new SonarrStatistics { SizeOnDisk = 900 },
+        }]);
+        var show = new SeriesSnapshot(
+            Guid.NewGuid(),
+            "Untouched Show",
+            100,
+            [new(1, []), new(1, []), new(2, [])],
+            Favourited: false);
+        var candidates = Builder(matcher).Build([], [show], NoSeasonBytes);
+        var candidate = Assert.Single(candidates);
+        Assert.Equal(CandidateKind.Series, candidate.Kind);
+        Assert.Equal(900, candidate.Bytes);
+    }
+
+    [Fact]
+    public void Active_viewer_produces_season_candidates_past_the_frontier_with_sonarr_bytes()
+    {
+        var matcher = new ArrMatcher();
+        matcher.AddSeries(Sonarr, [new SonarrSeries { Id = 7, TvdbId = 100 }]);
+        var episodes = new List<EpisodeSnapshot>
+        {
+            new(1, [Bailed("mia", 5, 0.9)]),   // active viewer, frontier in S1
+            new(1, []),
+            new(2, []),
+            new(3, []),
+        };
+        var show = new SeriesSnapshot(Guid.NewGuid(), "Show", 100, episodes, false);
+        var seasonBytes = new Dictionary<(int, int), long> { [(7, 2)] = 40, [(7, 3)] = 50 };
+        var candidates = Builder(matcher).Build([], [show], seasonBytes);
+        var seasons = candidates.Where(c => c.Kind == CandidateKind.Season).ToList();
+        Assert.Equal(2, seasons.Count);
+        Assert.Contains(seasons, s => s.Title == "Show — S2" && s.Bytes == 40);
+        Assert.Contains(seasons, s => s.Title == "Show — S3" && s.Bytes == 50);
+    }
+
+    [Fact]
+    public void Trailing_range_appears_behind_the_least_advanced_active_viewer()
+    {
+        var matcher = new ArrMatcher();
+        matcher.AddSeries(Sonarr, [new SonarrSeries
+        {
+            Id = 7,
+            TvdbId = 100,
+            Statistics = new SonarrStatistics { SizeOnDisk = 400 },
+        }]);
+        var episodes = new List<EpisodeSnapshot>
+        {
+            new(1, [Finished("mia", 3)]),
+            new(1, [Finished("mia", 2)]),
+            new(2, [Finished("mia", 1)]),
+            new(2, [Bailed("mia", 1, 0.5)]),
+        };
+        var show = new SeriesSnapshot(Guid.NewGuid(), "Show", 100, episodes, false);
+        var candidates = Builder(matcher).Build([], [show], NoSeasonBytes);
+        var trailing = Assert.Single(candidates, c => c.Kind == CandidateKind.EpisodeRange);
+        Assert.Equal("Show — first 3 episodes", trailing.Title);
+        Assert.Equal(300, trailing.Bytes);
+    }
+
+    [Fact]
+    public void A_favourite_drags_the_candidate_down_the_ranking()
+    {
+        var matcher = new ArrMatcher();
+        matcher.AddMovies(Radarr, [
+            new RadarrMovie { Id = 1, TmdbId = 1, HasFile = true, SizeOnDisk = 80 },
+            new RadarrMovie { Id = 2, TmdbId = 2, HasFile = true, SizeOnDisk = 80 },
+        ]);
+        var favourite = new UserWatch("mia", false, null, null, Favourite: true);
+        var candidates = Builder(matcher).Build(
+            [Movie(1, "Plain"), new(Guid.NewGuid(), "Loved", 2, null, [favourite])],
+            [],
+            NoSeasonBytes);
+        Assert.Equal("Plain", candidates[0].Title);
+        Assert.Equal(0.30, candidates[1].Scored.KeepMultiplier, 3);
+    }
+
+    [Fact]
+    public void Candidates_come_out_highest_score_first()
+    {
+        var matcher = new ArrMatcher();
+        matcher.AddMovies(Radarr, [
+            new RadarrMovie { Id = 1, TmdbId = 1, HasFile = true, SizeOnDisk = 10 },
+            new RadarrMovie { Id = 2, TmdbId = 2, HasFile = true, SizeOnDisk = 500 },
+        ]);
+        var candidates = Builder(matcher).Build(
+            [Movie(1, "Small"), Movie(2, "Huge")],
+            [],
+            NoSeasonBytes);
+        Assert.Equal("Huge", candidates[0].Title);
+        Assert.True(candidates[0].Scored.Score >= candidates[1].Scored.Score);
+    }
+
+    [Fact]
+    public void History_depth_damps_never_watched_on_a_young_server()
+    {
+        // 90 days of history → depth 0.25; never-watched contributes a quarter of
+        // its weight instead of condemning two thirds of the library (issue #22).
+        var matcher = new ArrMatcher();
+        matcher.AddMovies(Radarr, [
+            new RadarrMovie { Id = 1, TmdbId = 1, HasFile = true, SizeOnDisk = 80 },
+            new RadarrMovie { Id = 2, TmdbId = 2, HasFile = true, SizeOnDisk = 80 },
+        ]);
+        var candidates = Builder(matcher).Build(
+            [Movie(1, "Watched Once", Finished("mia", 90)), Movie(2, "Never Watched")],
+            [],
+            NoSeasonBytes);
+        var never = Assert.Single(candidates, c => c.Title == "Never Watched");
+        var neverContribution = Assert.Single(never.Scored.Contributions, c => c.Signal == "never_watched");
+        Assert.Equal(10 * (90 / 365.0), neverContribution.Points, 2);
+    }
+}

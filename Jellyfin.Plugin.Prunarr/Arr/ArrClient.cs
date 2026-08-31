@@ -54,6 +54,13 @@ public class ArrClient
     public Task<IReadOnlyList<SonarrEpisodeFile>> GetEpisodeFilesAsync(int seriesId, CancellationToken ct)
         => GetAsync<SonarrEpisodeFile>($"episodefile?seriesId={seriesId}", ct);
 
+    /// <summary>Lists the episodes of one series. Sonarr only.</summary>
+    /// <param name="seriesId">The Sonarr series id.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The series episodes.</returns>
+    public Task<IReadOnlyList<SonarrEpisode>> GetEpisodesAsync(int seriesId, CancellationToken ct)
+        => GetAsync<SonarrEpisode>($"episode?seriesId={seriesId}", ct);
+
     /// <summary>Unmonitors one movie while preserving its full Radarr document.</summary>
     /// <param name="movieId">The Radarr movie id.</param>
     /// <param name="ct">Cancellation token.</param>

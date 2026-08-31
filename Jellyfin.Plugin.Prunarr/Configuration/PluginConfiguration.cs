@@ -27,6 +27,21 @@ public class PluginConfiguration : BasePluginConfiguration
     public int SeriesStaleDays { get; set; } = 90;
 
     /// <summary>
+    /// Gets or sets the minimum shelf duration in days.
+    /// </summary>
+    public double ShelfMinDays { get; set; } = 7;
+
+    /// <summary>
+    /// Gets or sets the maximum shelf duration in days.
+    /// </summary>
+    public double ShelfMaxDays { get; set; } = 21;
+
+    /// <summary>
+    /// Gets or sets the watched runtime fraction that vetoes deletion.
+    /// </summary>
+    public double VetoWatchFraction { get; set; } = 0.05;
+
+    /// <summary>
     /// Gets the configured *arr instances. A list, because multi-instance is
     /// the supported shape (issue #2); one Jellyfin title may match several.
     /// </summary>

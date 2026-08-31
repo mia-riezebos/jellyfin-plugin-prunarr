@@ -1,0 +1,26 @@
+using MediaBrowser.Model.Plugins;
+
+namespace Jellyfin.Plugin.Prunarr.Configuration;
+
+/// <summary>
+/// Prunarr configuration. The three staleness/decay parameters the scan pipeline
+/// will consume; each further knob ships in the slice that first reads it.
+/// </summary>
+public class PluginConfiguration : BasePluginConfiguration
+{
+    /// <summary>
+    /// Gets or sets the frecency half-life in days: a watch this old counts half (issue #5).
+    /// </summary>
+    public double FrecencyHalfLifeDays { get; set; } = 365;
+
+    /// <summary>
+    /// Gets or sets how long a partially watched film may sit untouched before it counts as abandoned (issue #5).
+    /// </summary>
+    public int FilmStaleDays { get; set; } = 30;
+
+    /// <summary>
+    /// Gets or sets how long a series may sit untouched before its viewer stops being "active" (issue #5).
+    /// This same window bounds trailing cuts.
+    /// </summary>
+    public int SeriesStaleDays { get; set; } = 90;
+}

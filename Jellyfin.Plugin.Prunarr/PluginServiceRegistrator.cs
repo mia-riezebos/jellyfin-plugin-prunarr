@@ -32,6 +32,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             return null;
         });
         serviceCollection.AddHostedService<ShelfVetoService>();
+        serviceCollection.AddHostedService<LeavingSoonCollectionService>();
         serviceCollection.AddHostedService<PolicyEngine>();
     }
 }

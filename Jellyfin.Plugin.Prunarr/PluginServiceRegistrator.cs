@@ -1,4 +1,5 @@
 using System.IO;
+using Jellyfin.Plugin.Prunarr.Policies;
 using Jellyfin.Plugin.Prunarr.Shelf;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
@@ -25,6 +26,12 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             var paths = serviceProvider.GetRequiredService<IApplicationPaths>();
             return new ShelfStore(Path.Combine(paths.DataPath, "prunarr", "shelf.json"));
         });
+        serviceCollection.AddSingleton<System.Func<long?>>(() =>
+        {
+            // Disk probing lands with the pools slice.
+            return null;
+        });
         serviceCollection.AddHostedService<ShelfVetoService>();
+        serviceCollection.AddHostedService<PolicyEngine>();
     }
 }

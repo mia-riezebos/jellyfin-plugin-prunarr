@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Jellyfin.Plugin.Prunarr.Arr;
+using Jellyfin.Plugin.Prunarr.Policies;
 using MediaBrowser.Model.Plugins;
 
 namespace Jellyfin.Plugin.Prunarr.Configuration;
@@ -46,4 +47,14 @@ public class PluginConfiguration : BasePluginConfiguration
     /// the supported shape (issue #2); one Jellyfin title may match several.
     /// </summary>
     public Collection<ArrInstance> ArrInstances { get; } = [];
+
+    /// <summary>
+    /// Gets the configured prune policies.
+    /// </summary>
+    public Collection<PrunePolicy> Policies { get; } = [];
+
+    /// <summary>
+    /// Gets or sets the policy report webhook URL.
+    /// </summary>
+    public string WebhookUrl { get; set; } = string.Empty;
 }

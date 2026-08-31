@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prunarr — mock C: verdicts</title>
+<style>
+  :root{
+    --paper:#f4f1ea; --ink:#1d1c1a; --dim:#7a756b; --line:#dcd6c9; --card:#fbf9f4;
+    --red:#b3402e; --amber:#a3691c; --green:#3e7d5a; --serif:"Iowan Old Style",Georgia,serif; --sans:system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--paper);color:var(--ink);font:15px/1.6 var(--sans);max-width:880px;margin:0 auto;padding:40px 24px}
+  h1{font:700 30px var(--serif);margin-bottom:2px}
+  .sub{color:var(--dim);font-size:13.5px;margin-bottom:8px}
+  .rule{border:0;border-top:2px solid var(--ink);margin:18px 0 0}
+  .tabs{display:flex;gap:22px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;border-bottom:1px solid var(--line);padding:12px 0}
+  .tabs b{border-bottom:2px solid var(--ink);padding-bottom:11px}
+  .tabs span{color:var(--dim)}
+  .verdict{display:grid;grid-template-columns:64px 1fr auto;gap:0 20px;padding:22px 0;border-bottom:1px solid var(--line)}
+  .num{font:700 30px var(--serif);color:var(--red)}
+  .num.mid{color:var(--amber)} .num.low{color:var(--dim)}
+  .title{font:600 18px var(--serif)}
+  .title .k{font:11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-left:10px;vertical-align:3px}
+  .sentence{font:italic 15.5px var(--serif);color:#4a463f;margin:4px 0 8px}
+  .facts{font-size:12.5px;color:var(--dim)}
+  .facts b{color:var(--ink);font-weight:600}
+  .size{font:600 17px var(--serif);text-align:right;white-space:nowrap}
+  .size small{display:block;font:12px var(--sans);color:var(--dim);font-weight:400}
+  .actions{grid-column:2/4;margin-top:10px;font-size:13px;display:flex;gap:18px}
+  .actions a{color:var(--ink)}
+  .actions a.q{color:var(--dim)}
+  .kept{opacity:.62}
+  .kept .stamp{display:inline-block;font:700 11px var(--sans);letter-spacing:.12em;color:var(--green);border:1.5px solid var(--green);border-radius:4px;padding:1px 7px;transform:rotate(-2deg);margin-left:10px;vertical-align:3px}
+  .footerbar{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:var(--paper);font-size:13.5px;padding:13px 24px;display:flex;gap:26px;align-items:baseline}
+  .footerbar input{width:70px;background:transparent;border:0;border-bottom:1px solid #f4f1ea66;color:var(--paper);font:600 15px var(--sans);text-align:right}
+  .footerbar .go{margin-left:auto;background:var(--paper);color:var(--ink);border:0;border-radius:6px;padding:7px 16px;font:600 13px var(--sans);cursor:pointer}
+  .note{color:#f4f1ea99}
+</style>
+</head>
+<body>
+  <h1>Prunarr</h1>
+  <div class="sub">The library's harshest critic. 713 verdicts, 22.31 TiB on trial. Scanned this morning at 04:00.</div>
+  <hr class="rule">
+  <nav class="tabs"><b>Verdicts</b><span>Shelf · 14</span><span>Plans</span><span>Keeps · 34</span><span>Policies · 1</span></nav>
+
+  <article class="verdict">
+    <div class="num">84</div>
+    <div>
+      <div class="title">Fairy Tail<span class="k">whole series</span></div>
+      <p class="sentence">Never watched here, and enormous. Six months of history say nobody has pressed play once.</p>
+      <div class="facts">size <b>+28.9</b> · never watched <b>+2.5</b> (damped ×0.25, young server) · re-downloadable <b>+4.1</b> · confidence <b>low</b></div>
+      <div class="actions"><a href="#">Shelve</a><a href="#">Add to plan</a><a class="q" href="#">Keep forever</a><a class="q" href="#">Snooze 90d</a></div>
+    </div>
+    <div class="size">750.6 GB<small>0 now · 751 after bin</small></div>
+  </article>
+
+  <article class="verdict">
+    <div class="num">83</div>
+    <div>
+      <div class="title">Kitchen Nightmares, seasons 2–10<span class="k">9 seasons</span></div>
+      <p class="sentence">Four of five viewers gave up in season one. Nobody has ever reached these.</p>
+      <div class="facts">frontier S1E3 · nine candidates, individually removable · abandonment <b>+9.1</b> · frontier distance <b>+8.2</b></div>
+      <div class="actions"><a href="#">Shelve all nine</a><a class="q" href="#">Expand seasons</a></div>
+    </div>
+    <div class="size">240.1 GB<small>across 9 rows</small></div>
+  </article>
+
+  <article class="verdict">
+    <div class="num mid">68</div>
+    <div>
+      <div class="title">Severance, episodes 1–12<span class="k">watch &amp; release</span></div>
+      <p class="sentence">Everyone still watching is past episode twelve. The road behind them can go; prefetcharr rebuilds it if anyone turns around.</p>
+      <div class="facts">least-advanced active viewer: <b>kyra, S2E3</b> · trailing cuts are off by default, this policy opted in</div>
+      <div class="actions"><a href="#">Shelve</a><a class="q" href="#">Why is this safe?</a></div>
+    </div>
+    <div class="size">38.0 GB</div>
+  </article>
+
+  <article class="verdict kept">
+    <div class="num low">31</div>
+    <div>
+      <div class="title">Blade Runner 2049<span class="stamp">KEPT · MIA · MAR 11</span></div>
+      <p class="sentence">Untouched for 431 days, and it will still be here in ten years. That is the point of a keep, and this line is what it costs.</p>
+      <div class="facts">58.1 GB protected · <a href="#" style="color:var(--dim)">release the keep</a></div>
+    </div>
+    <div class="size">58.1 GB<small>never leaves</small></div>
+  </article>
+
+  <div style="height:80px"></div>
+  <div class="footerbar">
+    <span>Free</span><input value="500"><span>GB</span>
+    <span class="note">fills to 751 GB · 1 item · overshoot stands, untick to refill</span>
+    <span class="note">excluded: 34 kept, 21 unmanaged</span>
+    <button class="go">Build plan</button>
+  </div>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prunarr — mock A: the ledger</title>
+<style>
+  :root{
+    --bg:#0c0e12; --panel:#12151c; --line:#1e2330; --ink:#c9d1e0; --dim:#6b7488;
+    --accent:#e8b04b; --danger:#e05c4b; --keep:#4bc98a; --mono:"SF Mono","Cascadia Code",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--mono);padding:0}
+  header{display:flex;align-items:baseline;gap:24px;padding:20px 28px;border-bottom:1px solid var(--line)}
+  header h1{font-size:15px;font-weight:600;letter-spacing:.08em;color:var(--accent)}
+  header .stat{color:var(--dim);font-size:12px}
+  header .stat b{color:var(--ink);font-weight:600}
+  .planbar{display:flex;align-items:center;gap:16px;padding:12px 28px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px}
+  .planbar input{background:var(--bg);border:1px solid var(--line);color:var(--ink);font:inherit;padding:4px 8px;width:90px;text-align:right}
+  .planbar .fill{margin-left:auto;color:var(--dim)}
+  .planbar .fill b{color:var(--accent)}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:500}
+  th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+  td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:baseline}
+  tr.row:hover{background:#151926}
+  .score{font-weight:700;font-size:15px}
+  .s-hot{color:var(--danger)} .s-warm{color:var(--accent)} .s-cold{color:var(--dim)}
+  .kind{font-size:10px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
+  .why{color:var(--dim)}
+  .locked{color:var(--keep)}
+  .conf{display:inline-block;width:34px;height:5px;background:var(--line);border-radius:3px;overflow:hidden;vertical-align:middle}
+  .conf i{display:block;height:100%;background:var(--dim)}
+  tr.expand td{background:#0f1219;padding:14px 12px 16px 44px}
+  .math{display:grid;grid-template-columns:max-content max-content 1fr;gap:2px 18px;font-size:12.5px;max-width:560px}
+  .math .pts{text-align:right;color:var(--accent)}
+  .math .bar{align-self:center;height:6px;background:var(--line);border-radius:3px;position:relative}
+  .math .bar i{position:absolute;inset:0;background:#7a5b23;border-radius:3px}
+  .math .total{border-top:1px solid var(--line);padding-top:4px;color:var(--ink);font-weight:600}
+  .copies{margin-top:12px;font-size:12px;color:var(--dim)}
+  .copies label{margin-right:20px}
+  .check{accent-color:var(--accent)}
+  .rowcheck{accent-color:var(--accent);transform:translateY(1px)}
+</style>
+</head>
+<body>
+<header>
+  <h1>PRUNARR</h1>
+  <span class="stat">scan <b>04:00 today</b></span>
+  <span class="stat"><b>713</b> candidates · <b>22.31 TiB</b></span>
+  <span class="stat">/media <b>0.52 TiB free</b> of 28.82</span>
+</header>
+
+<div class="planbar">
+  <span>RECLAIM TARGET</span>
+  <input value="500"> GB
+  <span class="fill">plan fills to <b>751 GB</b> · 1 item · reclaims <b>0 GB now</b> / 751 GB after bin cleanup · <u>review plan →</u></span>
+</div>
+
+<table>
+  <thead><tr>
+    <th></th><th class="n">SCORE</th><th>KIND</th><th>TITLE</th><th class="n">SIZE</th><th>WHY</th><th class="n">CONF</th><th class="n">LEAVES</th>
+  </tr></thead>
+  <tbody>
+    <tr class="row">
+      <td><input type="checkbox" class="rowcheck" checked></td>
+      <td class="n"><span class="score s-hot">84</span></td>
+      <td><span class="kind">series</span></td>
+      <td>Fairy Tail</td>
+      <td class="n">750.6 GB</td>
+      <td class="why">never watched here, and large for this library</td>
+      <td class="n"><span class="conf"><i style="width:25%"></i></span></td>
+      <td class="n">—</td>
+    </tr>
+    <tr class="expand"><td colspan="8">
+      <div class="math">
+        <span>large for this library</span><span class="pts">+28.9</span><span class="bar" style="width:180px"><i style="width:96%"></i></span>
+        <span>never watched here</span><span class="pts">+2.5</span><span class="bar" style="width:180px"><i style="width:8%"></i></span>
+        <span>easy to re-download</span><span class="pts">+4.1</span><span class="bar" style="width:180px"><i style="width:82%"></i></span>
+        <span class="total">pressure 35.5 / 45 applicable</span><span class="pts total">= 84</span><span></span>
+      </div>
+      <div class="copies">
+        copies: <label><input type="checkbox" class="check" checked> sonarr · 750.6 GB · 328 files</label>
+        <span>· dry-run renders 2 calls: <u>PUT /series/112</u> <u>DELETE /episodefile/bulk</u></span>
+      </div>
+    </td></tr>
+    <tr class="row">
+      <td><input type="checkbox" class="rowcheck"></td>
+      <td class="n"><span class="score s-hot">83</span></td>
+      <td><span class="kind">season</span></td>
+      <td>Kitchen Nightmares — S7 <span class="why">(+8 more seasons)</span></td>
+      <td class="n">38.2 GB</td>
+      <td class="why">nobody reached it, and 4 of 5 gave up</td>
+      <td class="n"><span class="conf"><i style="width:64%"></i></span></td>
+      <td class="n">—</td>
+    </tr>
+    <tr class="row">
+      <td><input type="checkbox" class="rowcheck"></td>
+      <td class="n"><span class="score s-warm">71</span></td>
+      <td><span class="kind">movie</span></td>
+      <td>The Godfather</td>
+      <td class="n">79.8 GB</td>
+      <td class="why">never watched here, and easy to re-download</td>
+      <td class="n"><span class="conf"><i style="width:25%"></i></span></td>
+      <td class="n">—</td>
+    </tr>
+    <tr class="row">
+      <td></td>
+      <td class="n"><span class="score s-warm">68</span></td>
+      <td><span class="kind">range</span></td>
+      <td>Severance — first 12 episodes</td>
+      <td class="n">38.0 GB</td>
+      <td class="why">watched and released behind kyra</td>
+      <td class="n"><span class="conf"><i style="width:71%"></i></span></td>
+      <td class="n s-warm">6d shelf</td>
+    </tr>
+    <tr class="row">
+      <td></td>
+      <td class="n"><span class="score s-cold">31</span></td>
+      <td><span class="kind">movie</span></td>
+      <td class="locked">🔒 Blade Runner 2049 <span class="why">kept by mia · 2026-03-11</span></td>
+      <td class="n">58.1 GB</td>
+      <td class="why">untouched 431d</td>
+      <td class="n"><span class="conf"><i style="width:88%"></i></span></td>
+      <td class="n">never</td>
+    </tr>
+    <tr class="row">
+      <td></td>
+      <td class="n"><span class="score s-cold">27</span></td>
+      <td><span class="kind">movie</span></td>
+      <td>Hand-Import (2019) <span class="why">· unmanaged, no *arr record</span></td>
+      <td class="n">—</td>
+      <td class="why">no delete pressure</td>
+      <td class="n"><span class="conf"><i style="width:40%"></i></span></td>
+      <td class="n">—</td>
+    </tr>
+  </tbody>
+</table>
+</body>
+</html>

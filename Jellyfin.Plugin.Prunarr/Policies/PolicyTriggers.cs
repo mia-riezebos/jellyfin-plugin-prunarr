@@ -10,6 +10,12 @@ namespace Jellyfin.Plugin.Prunarr.Policies;
 public static class PolicyTriggers
 {
     /// <summary>
+    /// How long a free space trigger waits after any fire. Without this the standing
+    /// trigger matches every minute while space stays low and floods the activity feed.
+    /// </summary>
+    public static readonly TimeSpan SpaceTriggerCooldown = TimeSpan.FromHours(6);
+
+    /// <summary>
     /// Decides whether an enabled policy should run during the current minute.
     /// </summary>
     /// <param name="policy">The policy to evaluate.</param>
@@ -42,9 +48,12 @@ public static class PolicyTriggers
             TimeOnly.TryParseExact(runTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
             && parsed.Hour == minute.Hour
             && parsed.Minute == minute.Minute);
+        var spaceCooldownOver = !lastFires.TryGetValue(policy.Id, out var previousFire)
+            || now - previousFire >= SpaceTriggerCooldown;
         var spaceTrigger = policy.FreeSpaceBelowBytes is { } threshold
             && freeSpaceBytes is { } freeSpace
-            && freeSpace < threshold;
+            && freeSpace < threshold
+            && spaceCooldownOver;
         return dailyTrigger || spaceTrigger;
     }
 }

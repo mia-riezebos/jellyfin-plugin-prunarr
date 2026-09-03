@@ -43,6 +43,11 @@ public class PluginConfiguration : BasePluginConfiguration
     public double VetoWatchFraction { get; set; } = 0.05;
 
     /// <summary>
+    /// Gets or sets a value indicating whether Prunarr publishes the Leaving Soon collection.
+    /// </summary>
+    public bool PublishLeavingSoonCollection { get; set; } = true;
+
+    /// <summary>
     /// Gets the configured *arr instances. A list, because multi-instance is
     /// the supported shape (issue #2); one Jellyfin title may match several.
     /// </summary>

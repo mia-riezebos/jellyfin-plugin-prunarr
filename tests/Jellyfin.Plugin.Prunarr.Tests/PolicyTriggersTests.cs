@@ -71,4 +71,16 @@ public class PolicyTriggersTests
             Enabled = true,
             DailyRunTimes = [.. dailyRunTimes],
         };
+
+    [Fact]
+    public void Space_trigger_respects_the_cooldown_instead_of_firing_every_minute()
+    {
+        var policy = new PrunePolicy { Id = Guid.NewGuid(), Enabled = true, FreeSpaceBelowBytes = 100 };
+        var now = new DateTimeOffset(2026, 8, 14, 12, 0, 0, TimeSpan.Zero);
+        var recentFire = new Dictionary<Guid, DateTimeOffset> { [policy.Id] = now.AddMinutes(-5) };
+        var oldFire = new Dictionary<Guid, DateTimeOffset> { [policy.Id] = now - PolicyTriggers.SpaceTriggerCooldown };
+
+        Assert.False(PolicyTriggers.ShouldFire(policy, recentFire, now, freeSpaceBytes: 50));
+        Assert.True(PolicyTriggers.ShouldFire(policy, oldFire, now, freeSpaceBytes: 50));
+    }
 }

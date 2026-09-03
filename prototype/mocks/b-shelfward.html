@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prunarr — mock B: shelfward</title>
+<style>
+  :root{
+    --bg:#101015; --card:#17171f; --card2:#1d1d28; --line:#26263444; --ink:#e6e4f0; --dim:#8d8aa3;
+    --brand:#aa5cc3; --brand2:#7b6cc9; --gold:#d9a53f; --keep:#57b98b; --sans:"Inter",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);padding:32px clamp(20px,5vw,64px)}
+  .top{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .top h1{font-size:22px;font-weight:700}
+  .top h1 em{font-style:normal;background:linear-gradient(90deg,var(--brand),var(--brand2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:26px}
+  .lane{display:grid;grid-template-columns:1fr 340px;gap:28px;align-items:start}
+  .group{margin-bottom:26px}
+  .group>h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:10px;display:flex;gap:10px;align-items:baseline}
+  .group>h2 b{color:var(--ink)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:grid;grid-template-columns:52px 1fr auto;gap:14px;align-items:center;transition:transform .12s}
+  .card:hover{transform:translateX(3px)}
+  .badge{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:18px;background:linear-gradient(135deg,#3a2547,#241a3d);color:var(--gold)}
+  .badge.low{color:var(--dim);background:#1b1b24}
+  .t{font-weight:600}
+  .t small{display:block;font-weight:400;color:var(--dim);font-size:12.5px;margin-top:2px}
+  .right{text-align:right;font-size:13px}
+  .right b{font-size:15px}
+  .right small{display:block;color:var(--dim)}
+  .chip{display:inline-block;font-size:11px;padding:2px 9px;border-radius:99px;background:var(--card2);color:var(--dim);margin-left:8px;vertical-align:2px}
+  .chip.keep{color:var(--keep);border:1px solid #57b98b33}
+  .expand{grid-column:1/-1;border-top:1px dashed var(--line);margin-top:6px;padding-top:12px;display:flex;gap:26px;flex-wrap:wrap;font-size:12.5px;color:var(--dim)}
+  .expand .sig b{color:var(--gold);font-weight:600}
+  .aside{position:sticky;top:24px}
+  .panel{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:20px}
+  .panel h3{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:14px}
+  .target{display:flex;align-items:baseline;gap:8px;margin-bottom:14px}
+  .target input{background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--ink);font:600 22px var(--sans);width:110px;padding:6px 10px;text-align:right}
+  .meter{height:10px;border-radius:6px;background:var(--bg);overflow:hidden;margin:10px 0 6px}
+  .meter i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--brand),var(--gold))}
+  .panel .row{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);padding:3px 0}
+  .panel .row b{color:var(--ink)}
+  .warn{margin-top:12px;font-size:12.5px;color:var(--gold);background:#d9a53f14;border:1px solid #d9a53f2b;border-radius:10px;padding:10px 12px}
+  .cta{margin-top:16px;width:100%;border:0;border-radius:10px;padding:12px;font:600 14px var(--sans);background:linear-gradient(90deg,var(--brand),var(--brand2));color:#fff;cursor:pointer}
+  .shelfstrip{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 20px}
+  .shelfstrip h3{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:10px}
+  .shelfrow{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}
+  .shelfrow:last-child{border:0}
+  .days{color:var(--gold);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+  <div class="top"><h1><em>Leaving</em> soon?</h1></div>
+  <div class="sub">713 candidates · 22.31 TiB rankable · scanned 04:00 · /media at 98%</div>
+
+  <div class="lane">
+    <main>
+      <div class="group">
+        <h2>Nobody ever started these <b>·  312 items · 9.4 TiB</b></h2>
+        <div class="card">
+          <div class="badge">84</div>
+          <div class="t">Fairy Tail<small>never watched here, and large for this library — server is 6 months old, so this counts a quarter of its weight</small></div>
+          <div class="right"><b>750.6 GB</b><small>reclaims after bin: 751 GB</small></div>
+          <div class="expand">
+            <span class="sig">large for library <b>+28.9</b></span>
+            <span class="sig">never watched <b>+2.5</b></span>
+            <span class="sig">re-downloadable <b>+4.1</b></span>
+            <span style="margin-left:auto"><u>shelve it</u> · <u>keep it</u> · <u>plan only this</u></span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="badge">71</div>
+          <div class="t">The Godfather<small>never watched here, and easy to re-download</small></div>
+          <div class="right"><b>79.8 GB</b></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Watched and rejected <b>·  51 items · 1.9 TiB</b></h2>
+        <div class="card">
+          <div class="badge">83</div>
+          <div class="t">Kitchen Nightmares — seasons 2 to 10<small>4 of 5 gave up in season 1 · frontier S1E3 · nine season candidates clustered</small></div>
+          <div class="right"><b>240.1 GB</b><small>9 rows, untick any</small></div>
+        </div>
+        <div class="card">
+          <div class="badge">68</div>
+          <div class="t">Severance — first 12 episodes<small>watch &amp; release: everyone active is past episode 12</small><span class="chip">trailing</span></div>
+          <div class="right"><b>38.0 GB</b></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Protected <b>·  34 items · 2.2 TiB</b></h2>
+        <div class="card">
+          <div class="badge low">31</div>
+          <div class="t">Blade Runner 2049 <span class="chip keep">kept · mia · Mar 11</span><small>untouched 431d — the score still shows so you notice what a keep is costing you</small></div>
+          <div class="right"><b>58.1 GB</b><small>never leaves</small></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="aside">
+      <div class="panel">
+        <h3>Reclaim target</h3>
+        <div class="target"><input value="500"><span>GB</span></div>
+        <div class="meter"><i></i></div>
+        <div class="row"><span>plan fills to</span><b>751 GB · 1 item</b></div>
+        <div class="row"><span>reclaims now</span><b>0 GB</b></div>
+        <div class="row"><span>after bin cleanup (14d)</span><b>751 GB</b></div>
+        <div class="row"><span>excluded</span><span>34 kept · 21 unmanaged</span></div>
+        <div class="warn">Overshoot is deliberate: whole titles only. Untick Fairy Tail and the next candidates auto-fill the gap.</div>
+        <button class="cta">Review plan → shelf</button>
+      </div>
+
+      <div class="shelfstrip">
+        <h3>On the shelf · 14 items · 340 GB</h3>
+        <div class="shelfrow"><span>My Name Is Earl — S3</span><span class="days">2d left</span></div>
+        <div class="shelfrow"><span>Invasion</span><span class="days">6d left</span></div>
+        <div class="shelfrow"><span>Pacific Rim</span><span class="days">11d left</span></div>
+        <div class="shelfrow"><span style="color:var(--dim)">watched yesterday → rescued</span><span style="color:var(--keep)">Dr. STONE</span></div>
+      </div>
+    </aside>
+  </div>
+</body>
+</html>
